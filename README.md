@@ -40,6 +40,7 @@ git commit -m "chore: initial schema poller"
 | `SCHEMA_FILE` | no | Default `schema.json` |
 | `GIT_REPO_DIR` | no | Default: script directory |
 | `ONESHOT` | no | `1` = run once and exit |
+| `VERBOSE` | no | `1` = detailed diagnostics (secrets redacted) |
 | `GIT_AUTHOR_NAME` | no | Default `schema-poller` |
 | `GIT_AUTHOR_EMAIL` | no | Default `schema-poller@localhost` |
 
@@ -51,12 +52,21 @@ git commit -m "chore: initial schema poller"
 ./poll-schema.sh
 ```
 
+**Verbose** — see DNS/TCP probes, sqlcmd cmdline, sizes, git/curl details:
+
+```bash
+./poll-schema.sh -v
+# or
+VERBOSE=1 ./poll-schema.sh
+```
+
 **One-shot** — for cron:
 
 ```bash
 ONESHOT=1 ./poll-schema.sh
+# or
+./poll-schema.sh --oneshot -v
 ```
-
 Example crontab (every 5 minutes):
 
 ```cron
