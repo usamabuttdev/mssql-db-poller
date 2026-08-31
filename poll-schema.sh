@@ -198,7 +198,11 @@ dump_schema() {
 
   cleanup_dump() {
     rm -f "${tmp_tsv:-}" "${tmp_err:-}"
-    [[ -n "${tmp_json:-}" && -f "${tmp_json:-}" ]] && rm -f "$tmp_json"
+    if [[ -n "${tmp_json:-}" && -f "${tmp_json:-}" ]]; then
+      rm -f "$tmp_json"
+    fi
+    # Must return 0: a failing last command in a RETURN trap + set -e aborts the script
+    return 0
   }
   trap cleanup_dump RETURN
 
@@ -320,6 +324,8 @@ ensure_git_repo() {
     git -C "$GIT_REPO_DIR" init
     git -C "$GIT_REPO_DIR" config user.name "$GIT_AUTHOR_NAME"
     git -C "$GIT_REPO_DIR" config user.email "$GIT_AUTHOR_EMAIL"
+  else
+    vlog "git repo already present at ${GIT_REPO_DIR}/.git"
   fi
 }
 
@@ -408,10 +414,14 @@ run_once() {
   path="$(schema_path)"
 
   dump_schema "$path" || return 1
+  vlog "schema dump done; checking git"
   ensure_git_repo
 
   if commit_if_changed; then
+    vlog "schema committed; posting heartbeat"
     post_heartbeat || true
+  else
+    vlog "no commit → skipping heartbeat"
   fi
   return 0
 }
