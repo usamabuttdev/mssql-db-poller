@@ -9,11 +9,24 @@ POLL_INTERVAL_SECONDS="${POLL_INTERVAL_SECONDS:-300}"
 SCHEMA_FILE="${SCHEMA_FILE:-schema.json}"
 ONESHOT="${ONESHOT:-0}"
 VERBOSE="${VERBOSE:-0}"
+LOG_FILE="${LOG_FILE:-}"
 GIT_AUTHOR_NAME="${GIT_AUTHOR_NAME:-schema-poller}"
 GIT_AUTHOR_EMAIL="${GIT_AUTHOR_EMAIL:-schema-poller@localhost}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 GIT_REPO_DIR="${GIT_REPO_DIR:-$SCRIPT_DIR}"
+
+# Cron has a tiny PATH — ensure sqlcmd is findable without crontab PATH hacks
+for _mssql_bin in /opt/mssql-tools18/bin /opt/mssql-tools/bin; do
+  if [[ -d "$_mssql_bin" ]]; then
+    case ":$PATH:" in
+      *":$_mssql_bin:"*) ;;
+      *) PATH="$_mssql_bin:$PATH" ;;
+    esac
+  fi
+done
+unset _mssql_bin
+export PATH
 
 usage() {
   cat <<'EOF'
@@ -25,7 +38,10 @@ Usage: poll-schema.sh [-v|--verbose] [-h|--help]
 Env (also loaded from .env next to this script):
   MSSQL_HOST, MSSQL_USER, MSSQL_PASSWORD, MSSQL_DATABASE
   HEARTBEAT_URL, HEARTBEAT_TOKEN
-  POLL_INTERVAL_SECONDS, ONESHOT, VERBOSE, SCHEMA_FILE, GIT_REPO_DIR
+  POLL_INTERVAL_SECONDS, ONESHOT, VERBOSE, LOG_FILE, SCHEMA_FILE, GIT_REPO_DIR
+
+Cron example (script loads .env and appends to poll-schema.log itself):
+  */5 * * * * /home/ec2-user/mssql-db-poller/poll-schema.sh
 EOF
 }
 
@@ -61,6 +77,7 @@ POLL_INTERVAL_SECONDS="${POLL_INTERVAL_SECONDS:-300}"
 SCHEMA_FILE="${SCHEMA_FILE:-schema.json}"
 ONESHOT="${ONESHOT:-0}"
 VERBOSE="${VERBOSE:-0}"
+LOG_FILE="${LOG_FILE:-}"
 GIT_AUTHOR_NAME="${GIT_AUTHOR_NAME:-schema-poller}"
 GIT_AUTHOR_EMAIL="${GIT_AUTHOR_EMAIL:-schema-poller@localhost}"
 GIT_REPO_DIR="${GIT_REPO_DIR:-$SCRIPT_DIR}"
@@ -68,6 +85,17 @@ GIT_REPO_DIR="${GIT_REPO_DIR:-$SCRIPT_DIR}"
 # CLI overrides env/.env
 [[ -n "$CLI_VERBOSE" ]] && VERBOSE=1
 [[ -n "$CLI_ONESHOT" ]] && ONESHOT=1
+
+# Default log file next to the script when not attached to a terminal (cron)
+if [[ -z "$LOG_FILE" ]] && [[ ! -t 1 ]]; then
+  LOG_FILE="${SCRIPT_DIR}/poll-schema.log"
+fi
+
+# Append stdout/stderr to log when LOG_FILE is set (cron-friendly; no crontab redirects)
+if [[ -n "${LOG_FILE:-}" ]]; then
+  mkdir -p "$(dirname "$LOG_FILE")"
+  exec >>"$LOG_FILE" 2>&1
+fi
 
 log() {
   printf '[%s] %s\n' "$(date -u +'%Y-%m-%dT%H:%M:%SZ')" "$*"

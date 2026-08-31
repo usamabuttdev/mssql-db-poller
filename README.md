@@ -39,14 +39,15 @@ git commit -m "chore: initial schema poller"
 | `POLL_INTERVAL_SECONDS` | no | Default `300` |
 | `SCHEMA_FILE` | no | Default `schema.json` |
 | `GIT_REPO_DIR` | no | Default: script directory |
-| `ONESHOT` | no | `1` = run once and exit |
+| `ONESHOT` | no | `1` = run once and exit (use this for cron) |
 | `VERBOSE` | no | `1` = detailed diagnostics (secrets redacted) |
+| `LOG_FILE` | no | Append logs here; under cron defaults to `poll-schema.log` |
 | `GIT_AUTHOR_NAME` | no | Default `schema-poller` |
 | `GIT_AUTHOR_EMAIL` | no | Default `schema-poller@localhost` |
 
 ## Run modes
 
-**Loop (default)** — poll forever:
+**Loop (default if `ONESHOT=0`)** — poll forever:
 
 ```bash
 ./poll-schema.sh
@@ -60,17 +61,20 @@ git commit -m "chore: initial schema poller"
 VERBOSE=1 ./poll-schema.sh
 ```
 
-**One-shot** — for cron:
+**Cron** — put `ONESHOT=1` in `.env`, then only the schedule + absolute script path:
 
 ```bash
-ONESHOT=1 ./poll-schema.sh
-# or
-./poll-schema.sh --oneshot -v
+crontab -e
 ```
-Example crontab (every 5 minutes):
 
 ```cron
-*/5 * * * * cd /path/to/paperclip-db-cron && ONESHOT=1 ./poll-schema.sh >> /var/log/schema-poller.log 2>&1
+*/5 * * * * /home/ec2-user/mssql-db-poller/poll-schema.sh
+```
+
+The script loads `.env` beside itself, finds `sqlcmd`, and appends to `poll-schema.log`. Use the **full path** — cron does not start in your project folder, so `./poll-schema.sh` alone will not work.
+
+```bash
+tail -f /home/ec2-user/mssql-db-poller/poll-schema.log
 ```
 
 ## Behavior
